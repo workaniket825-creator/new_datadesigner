@@ -1,0 +1,2369 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NeMo DataDesigner</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Syne:wght@400;600;700;800&display=swap"
+        rel="stylesheet" />
+    <style>
+        :root {
+            --bg: #0a0c0f;
+            --surface: #111418;
+            --card: #161b22;
+            --border: #21262d;
+            --border2: #30363d;
+            --accent: #00d4aa;
+            --accent2: #0098ff;
+            --warn: #f0a500;
+            --err: #ff4d4d;
+            --success: #00d4aa;
+            --muted: #484f58;
+            --text: #e6edf3;
+            --text2: #8b949e;
+            --mono: 'JetBrains Mono', monospace;
+            --sans: 'Syne', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 13px;
+            line-height: 1.6;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ── Scanline overlay ───────────────────────────────────────── */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9999;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px,
+                    rgba(0, 0, 0, .08) 2px, rgba(0, 0, 0, .08) 4px);
+        }
+
+        /* ── Layout ─────────────────────────────────────────────────── */
+        .shell {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            grid-template-rows: 56px 1fr;
+            height: 100vh;
+        }
+
+        /* ── Header ─────────────────────────────────────────────────── */
+        header {
+            grid-column: 1 / -1;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 0 24px;
+            position: relative;
+        }
+
+        .logo {
+            font-family: var(--sans);
+            font-size: 17px;
+            font-weight: 800;
+            letter-spacing: -.5px;
+            color: var(--text);
+        }
+
+        .logo span {
+            color: var(--accent);
+        }
+
+        .header-badge {
+            font-size: 10px;
+            font-weight: 600;
+            background: var(--accent);
+            color: var(--bg);
+            padding: 2px 8px;
+            border-radius: 20px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .health-dot {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            color: var(--text2);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .dot.ok {
+            background: var(--accent);
+            box-shadow: 0 0 6px var(--accent);
+            animation: pulse 2s infinite;
+        }
+
+        .dot.err {
+            background: var(--err);
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: .4
+            }
+        }
+
+        /* ── Sidebar ─────────────────────────────────────────────────── */
+        aside {
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            overflow-y: auto;
+            padding: 20px 0;
+        }
+
+        .sidebar-section {
+            padding: 0 16px 16px;
+        }
+
+        .sidebar-label {
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--muted);
+            padding: 12px 8px 6px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            color: var(--text2);
+            font-size: 12px;
+            font-weight: 500;
+            border: 1px solid transparent;
+            transition: all .15s;
+            margin-bottom: 2px;
+        }
+
+        .nav-item:hover {
+            background: var(--card);
+            color: var(--text);
+        }
+
+        .nav-item.active {
+            background: rgba(0, 212, 170, .08);
+            color: var(--accent);
+            border-color: rgba(0, 212, 170, .2);
+        }
+
+        .nav-item .icon {
+            font-size: 14px;
+            width: 20px;
+            text-align: center;
+        }
+
+        .nav-badge {
+            margin-left: auto;
+            font-size: 10px;
+            font-weight: 700;
+            background: var(--border2);
+            color: var(--text2);
+            padding: 1px 6px;
+            border-radius: 10px;
+        }
+
+        /* ── Main panel ──────────────────────────────────────────────── */
+        main {
+            overflow-y: auto;
+            padding: 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel {
+            display: none;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel.active {
+            display: flex;
+        }
+
+        /* ── Cards ──────────────────────────────────────────────────── */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(255, 255, 255, .02);
+        }
+
+        .card-title {
+            font-family: var(--sans);
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--text);
+        }
+
+        .card-sub {
+            font-size: 11px;
+            color: var(--text2);
+            margin-left: auto;
+        }
+
+        .card-body {
+            padding: 18px;
+        }
+
+        /* ── Form elements ──────────────────────────────────────────── */
+        .field {
+            margin-bottom: 14px;
+        }
+
+        label {
+            display: block;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text2);
+            margin-bottom: 6px;
+            letter-spacing: .5px;
+        }
+
+        input[type=text],
+        input[type=number],
+        input[type=password],
+        textarea,
+        select {
+            width: 100%;
+            background: var(--surface);
+            border: 1px solid var(--border2);
+            border-radius: 6px;
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 12px;
+            padding: 8px 12px;
+            outline: none;
+            transition: border .15s;
+        }
+
+        input:focus,
+        textarea:focus,
+        select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(0, 212, 170, .1);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 72px;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .row3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+        }
+
+        .toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .toggle input {
+            display: none;
+        }
+
+        .toggle-track {
+            width: 36px;
+            height: 20px;
+            border-radius: 10px;
+            background: var(--border2);
+            position: relative;
+            flex-shrink: 0;
+            transition: background .2s;
+        }
+
+        .toggle input:checked~.toggle-track {
+            background: var(--accent);
+        }
+
+        .toggle-thumb {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            background: white;
+            transition: left .2s;
+        }
+
+        .toggle input:checked~.toggle-track .toggle-thumb {
+            left: 18px;
+        }
+
+        .toggle-label {
+            font-size: 12px;
+            color: var(--text);
+        }
+
+        /* ── Buttons ────────────────────────────────────────────────── */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 18px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: var(--mono);
+            font-size: 12px;
+            font-weight: 600;
+            border: none;
+            outline: none;
+            transition: all .15s;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        .btn-primary:hover {
+            background: #00b899;
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:disabled {
+            background: var(--muted);
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--border2);
+        }
+
+        .btn-outline:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .btn-danger {
+            background: transparent;
+            color: var(--err);
+            border: 1px solid rgba(255, 77, 77, .3);
+        }
+
+        .btn-danger:hover {
+            background: rgba(255, 77, 77, .1);
+        }
+
+        .btn-sm {
+            padding: 5px 12px;
+            font-size: 11px;
+        }
+
+        /* ── Upload zone ────────────────────────────────────────────── */
+        .drop-zone {
+            border: 2px dashed var(--border2);
+            border-radius: 8px;
+            padding: 36px;
+            text-align: center;
+            cursor: pointer;
+            transition: all .2s;
+            position: relative;
+        }
+
+        .drop-zone:hover,
+        .drop-zone.drag-over {
+            border-color: var(--accent);
+            background: rgba(0, 212, 170, .04);
+        }
+
+        .drop-zone input {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .drop-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .drop-text {
+            color: var(--text2);
+            font-size: 12px;
+        }
+
+        .drop-text strong {
+            color: var(--accent);
+        }
+
+        .file-pill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(0, 212, 170, .08);
+            border: 1px solid rgba(0, 212, 170, .2);
+            border-radius: 6px;
+            padding: 10px 14px;
+            margin-top: 12px;
+        }
+
+        .file-pill .pill-name {
+            color: var(--accent);
+            font-weight: 600;
+            flex: 1;
+        }
+
+        .file-pill .pill-meta {
+            color: var(--text2);
+            font-size: 11px;
+        }
+
+        /* ── Column builder ─────────────────────────────────────────── */
+        .col-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .col-item-wrap {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px;
+            position: relative;
+        }
+
+        .col-item {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .col-field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .col-field label {
+            margin-bottom: 0;
+            font-size: 10px;
+        }
+
+        .col-item input {
+            margin-bottom: 0;
+        }
+
+        .col-del-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            opacity: 0.5;
+            transition: opacity 0.2s;
+        }
+
+        .col-del-btn:hover {
+            opacity: 1;
+        }
+
+        /* ── Terminal output ────────────────────────────────────────── */
+        .terminal {
+            background: #010409;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .terminal-bar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 8px 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .t-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .t-close {
+            background: #ff5f57;
+        }
+
+        .t-min {
+            background: #ffbd2e;
+        }
+
+        .t-max {
+            background: #28c840;
+        }
+
+        .t-title {
+            margin-left: 8px;
+            font-size: 11px;
+            color: var(--text2);
+        }
+
+        .terminal-body {
+            padding: 16px;
+            font-size: 12px;
+            line-height: 1.7;
+            max-height: 420px;
+            overflow-y: auto;
+            font-family: var(--mono);
+        }
+
+        .t-line {
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .t-prompt {
+            color: var(--accent);
+        }
+
+        .t-success {
+            color: var(--success);
+        }
+
+        .t-error {
+            color: var(--err);
+        }
+
+        .t-warn {
+            color: var(--warn);
+        }
+
+        .t-muted {
+            color: var(--muted);
+        }
+
+        .t-key {
+            color: var(--accent2);
+        }
+
+        .t-val {
+            color: #e3b341;
+        }
+
+        .t-sep {
+            color: var(--border2);
+        }
+
+        /* ── Results ────────────────────────────────────────────────── */
+        .result-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 14px 16px;
+            margin-bottom: 10px;
+        }
+
+        .result-card:last-child {
+            margin-bottom: 0;
+        }
+
+        .result-field {
+            margin-bottom: 8px;
+        }
+
+        .result-field-label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--text2);
+            margin-bottom: 4px;
+        }
+
+        .result-field-val {
+            color: var(--text);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .result-sep {
+            height: 1px;
+            background: var(--border);
+            margin: 10px 0;
+        }
+
+        /* ── Status badges ──────────────────────────────────────────── */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 20px;
+            letter-spacing: .5px;
+            text-transform: uppercase;
+        }
+
+        .badge-queued {
+            background: rgba(72, 79, 88, .3);
+            color: var(--text2);
+        }
+
+        .badge-running {
+            background: rgba(0, 152, 255, .15);
+            color: var(--accent2);
+        }
+
+        .badge-done {
+            background: rgba(0, 212, 170, .15);
+            color: var(--accent);
+        }
+
+        .badge-error {
+            background: rgba(255, 77, 77, .15);
+            color: var(--err);
+        }
+
+        .badge-mock {
+            background: rgba(240, 165, 0, .15);
+            color: var(--warn);
+        }
+
+        /* ── Jobs list ──────────────────────────────────────────────── */
+        .job-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all .15s;
+            margin-bottom: 6px;
+        }
+
+        .job-row:hover {
+            background: var(--surface);
+            border-color: var(--border);
+        }
+
+        .job-id {
+            font-size: 10px;
+            color: var(--muted);
+            flex: 1;
+        }
+
+        .job-time {
+            font-size: 10px;
+            color: var(--text2);
+        }
+
+        /* ── Spinner ────────────────────────────────────────────────── */
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid var(--border2);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin .6s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* ── Alert ──────────────────────────────────────────────────── */
+        .alert {
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            border: 1px solid;
+        }
+
+        .alert-info {
+            background: rgba(0, 152, 255, .08);
+            border-color: rgba(0, 152, 255, .3);
+            color: var(--accent2);
+        }
+
+        .alert-ok {
+            background: rgba(0, 212, 170, .08);
+            border-color: rgba(0, 212, 170, .3);
+            color: var(--accent);
+        }
+
+        .alert-err {
+            background: rgba(255, 77, 77, .08);
+            border-color: rgba(255, 77, 77, .3);
+            color: var(--err);
+        }
+
+        .alert-warn {
+            background: rgba(240, 165, 0, .08);
+            border-color: rgba(240, 165, 0, .3);
+            color: var(--warn);
+        }
+
+        /* ── Scrollbar ──────────────────────────────────────────────── */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border2);
+            border-radius: 3px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .flex-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .spacer {
+            flex: 1;
+        }
+
+        hr {
+            border: none;
+            border-top: 1px solid var(--border);
+            margin: 4px 0;
+        }
+
+        /* ── Progress Bar ───────────────────────────────────────────── */
+        .prog-wrap {
+            margin: 12px 0;
+            background: var(--surface);
+            border-radius: 10px;
+            height: 6px;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .prog-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent2), var(--accent));
+            transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .prog-label {
+            font-size: 10px;
+            color: var(--text2);
+            text-align: right;
+            margin-top: 4px;
+            font-weight: 600;
+        }
+
+        /* ── Prompt Editor ──────────────────────────────────────────── */
+        .prompt-editor {
+            margin-top: 14px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+
+        .prompt-editor-header {
+            padding: 8px 12px;
+            background: var(--surface);
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text2);
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .prompt-editor-header:hover {
+            color: var(--text);
+        }
+
+        .prompt-editor-body {
+            padding: 12px;
+            display: none;
+        }
+
+        .prompt-editor.open .prompt-editor-body {
+            display: block;
+        }
+
+        .prompt-field {
+            margin-bottom: 12px;
+        }
+
+        .prompt-field:last-child {
+            margin-bottom: 0;
+        }
+
+        .prompt-label-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .btn-link {
+            background: none;
+            border: none;
+            color: var(--accent);
+            font-size: 10px;
+            cursor: pointer;
+            padding: 0;
+            font-family: var(--mono);
+        }
+
+        .btn-link:hover {
+            text-decoration: underline;
+        }
+
+        /* ── Suggestions ────────────────────────────────────────────── */
+        .suggestion-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 4px;
+        }
+
+        .chip {
+            background: var(--surface);
+            border: 1px solid var(--border2);
+            color: var(--text2);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+
+        .chip:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(0, 212, 170, 0.05);
+        }
+
+        /* ── RLHF Score bars ─────────────────────────────────────────────── */
+        .score-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .score-label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .8px;
+            width: 62px;
+            flex-shrink: 0;
+            color: var(--text2);
+        }
+
+        .score-bar-wrap {
+            flex: 1;
+            height: 8px;
+            background: var(--surface);
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .score-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .score-fill-a {
+            background: linear-gradient(90deg, #0098ff, #00d4aa);
+        }
+
+        .score-fill-b {
+            background: linear-gradient(90deg, #f0a500, #f07800);
+        }
+
+        .score-fill-c {
+            background: linear-gradient(90deg, #c36ffd, #7c3aed);
+        }
+
+        .score-num {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text);
+            width: 24px;
+            text-align: right;
+            flex-shrink: 0;
+        }
+
+        .model-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--surface);
+            border: 1px solid var(--border2);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 11px;
+        }
+
+        .model-tag .dot-a {
+            background: #0098ff;
+        }
+
+        .model-tag .dot-b {
+            background: #f0a500;
+        }
+
+        .model-tag .dot-c {
+            background: #c36ffd;
+        }
+
+        .model-tag .dot-j {
+            background: var(--accent);
+        }
+
+        .model-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .verdict-card {
+            background: rgba(0, 212, 170, .06);
+            border: 1px solid rgba(0, 212, 170, .25);
+            border-radius: 8px;
+            padding: 14px 18px;
+            margin-top: 12px;
+        }
+
+        .verdict-card .verdict-label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 6px;
+        }
+
+        .rlhf-response-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .rlhf-resp-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 10px 12px;
+            font-size: 11px;
+        }
+
+        .rlhf-resp-card.best-resp {
+            border-color: rgba(0, 212, 170, .4);
+            background: rgba(0, 212, 170, .04);
+        }
+
+        .rlhf-resp-card.worst-resp {
+            border-color: rgba(255, 77, 77, .3);
+            background: rgba(255, 77, 77, .03);
+        }
+
+        .resp-model-tag {
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: .5px;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+
+        /* ── Preview table ──────────────────────────────────────────── */
+        .preview-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+
+        .preview-table th {
+            text-align: left;
+            padding: 6px 10px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text2);
+            font-weight: 600;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: .8px;
+        }
+
+        .preview-table td {
+            padding: 6px 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, .04);
+            color: var(--text);
+            max-width: 280px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .preview-table tr:hover td {
+            background: rgba(255, 255, 255, .02);
+        }
+
+        /* ── RLHF UI Specifics ────────────────────────────────────────── */
+        .rlhf-response-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-top: 10px;
+        }
+
+        .rlhf-resp-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .rlhf-resp-card.best-resp {
+            border-color: rgba(0, 212, 170, 0.5);
+            background: rgba(0, 212, 170, 0.05);
+            box-shadow: 0 0 10px rgba(0, 212, 170, 0.1);
+        }
+
+        .rlhf-resp-card.worst-resp {
+            border-color: rgba(255, 77, 77, 0.3);
+            background: rgba(255, 77, 77, 0.05);
+            opacity: 0.8;
+        }
+
+        .resp-model-tag {
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 2px;
+            display: flex;
+            align-items: center;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="shell">
+        <!-- ── Header ─────────────────────────────────────── -->
+        <header>
+            <div class="logo">Nemo<span>Designer</span></div>
+            <div class="header-badge">DataPipeline</div>
+            <div class="health-dot">
+                <div class="dot" id="healthDot"></div>
+                <span id="healthLabel">checking...</span>
+            </div>
+        </header>
+
+        <!-- ── Sidebar ────────────────────────────────────── -->
+        <aside>
+            <div class="sidebar-label">Pipeline</div>
+            <div class="sidebar-section">
+                <div class="nav-item active" data-panel="upload" onclick="showPanel(this)">
+                    <span class="icon">📂</span> Upload Seed File
+                </div>
+                <div class="nav-item" data-panel="qa" onclick="showPanel(this)">
+                    <span class="icon">🤖</span> Q&amp;A Mode
+                </div>
+                <div class="nav-item" data-panel="cot" onclick="showPanel(this)">
+                    <span class="icon">🧠</span> CoT Mode
+                </div>
+                <div class="nav-item" data-panel="custom" onclick="showPanel(this)">
+                    <span class="icon">⚙️</span> Custom Mode
+                </div>
+                <div class="nav-item" data-panel="rlhf" onclick="showPanel(this)">
+                    <span class="icon">⚖️</span> RLHF Judge Mode
+                    <span class="nav-badge" style="background:rgba(195,111,253,.2);color:#c36ffd;">NEW</span>
+                </div>
+            </div>
+            <div class="sidebar-label">Monitor</div>
+            <div class="sidebar-section">
+                <div class="nav-item" data-panel="jobs" onclick="showPanel(this)">
+                    <span class="icon">📋</span> Jobs
+                    <span class="nav-badge" id="jobsBadge">0</span>
+                </div>
+                <div class="nav-item" data-panel="api" onclick="showPanel(this)">
+                    <span class="icon">🔌</span> API Reference
+                </div>
+            </div>
+
+            <!-- File status -->
+            <div class="sidebar-label" style="margin-top:8px">Active File</div>
+            <div class="sidebar-section">
+                <div id="sidebarFile" style="font-size:11px; color:var(--muted); padding:4px 8px;">
+                    No file loaded
+                </div>
+            </div>
+        </aside>
+
+        <!-- ── Main ───────────────────────────────────────── -->
+        <main>
+
+            <!-- ╔══ UPLOAD ════════════════════════════════════╗ -->
+            <div class="panel active" id="panel-upload">
+                <div class="card">
+                    <div class="card-header">
+                        <span>📂</span>
+                        <span class="card-title">Upload Seed File</span>
+                        <span class="card-sub">Accepted: .jsonl, .parquet</span>
+                    </div>
+                    <div class="card-body">
+                        <!-- Manual Path Input -->
+                        <div class="field" style="margin-bottom: 24px;">
+                            <label>DIRECT SEED PATH (Local file or folder)</label>
+                            <div class="flex-row">
+                                <input type="text" id="manualSeedPath" placeholder="C:\path\to\your\data.jsonl" />
+                                <button class="btn btn-outline btn-sm"
+                                    onclick="state.seedPath = document.getElementById('manualSeedPath').value; alert('Manual path set: ' + state.seedPath);">
+                                    Apply
+                                </button>
+                            </div>
+                            <div style="font-size: 10px; color: var(--text2); margin-top: 4px;">
+                                Enter a full path to a .jsonl or .parquet file, or a folder containing them.
+                            </div>
+                        </div>
+
+                        <div class="drop-zone" id="dropZone">
+                            <input type="file" id="fileInput" accept=".jsonl,.parquet"
+                                onchange="handleFileSelect(this)" />
+                            <div class="drop-icon">🗂️</div>
+                            <div class="drop-text">
+                                <strong>Click to browse</strong> or drag &amp; drop<br />
+                                Your JSONL seed file (one JSON object per line)
+                            </div>
+                        </div>
+                        <div id="filePill" class="file-pill hidden">
+                            <span>📄</span>
+                            <span class="pill-name" id="pillName">—</span>
+                            <span class="pill-meta" id="pillMeta">—</span>
+                        </div>
+                        <div id="uploadStatus" style="margin-top:12px;"></div>
+                    </div>
+                </div>
+
+                <!-- Preview -->
+                <div class="card hidden" id="previewCard">
+                    <div class="card-header">
+                        <span>👀</span>
+                        <span class="card-title">Record Preview</span>
+                        <span class="card-sub" id="previewCount">—</span>
+                    </div>
+                    <div class="card-body" style="overflow-x:auto;">
+                        <table class="preview-table" id="previewTable"></table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ╔══ Q&A MODE ═══════════════════════════════════╗ -->
+            <div class="panel" id="panel-qa">
+                <div class="card">
+                    <div class="card-header">
+                        <span>🤖</span>
+                        <span class="card-title">Q&amp;A Generation — Default Mode</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert alert-info" style="margin-bottom:16px;">
+                            Automatically generates <strong>question + answer</strong> pairs from <strong>every
+                                record</strong> in your seed file.
+                        </div>
+                        <div class="field">
+                            <label>GROQ API KEY</label>
+                            <input type="password" id="qaApiKey" placeholder="gsk_... (or set env)" />
+                        </div>
+
+                        <!-- Prompt Editor -->
+                        <div class="prompt-editor" id="qaPromptEditor">
+                            <div class="prompt-editor-header" onclick="this.parentElement.classList.toggle('open')">
+                                <span>⌨️ Prompt Editor</span>
+                                <span style="margin-left:auto; font-size:10px;">(Optional Overrides) ▾</span>
+                            </div>
+                            <div class="prompt-editor-body">
+                                <div class="alert alert-warn"
+                                    style="font-size:10px; margin-bottom:12px; padding:6px 10px;">
+                                    Use <code>{{ source_text }}</code> and <code>{{ question }}</code> as placeholders.
+                                </div>
+                                <div class="prompt-field">
+                                    <div class="prompt-label-row">
+                                        <label>QUESTION PROMPT</label>
+                                        <button class="btn-link" onclick="resetPrompt('qa_question')">Reset to
+                                            Default</button>
+                                    </div>
+                                    <textarea id="prompt_qa_question" rows="4"></textarea>
+                                </div>
+                                <div class="prompt-field">
+                                    <div class="prompt-label-row">
+                                        <label>ANSWER PROMPT</label>
+                                        <button class="btn-link" onclick="resetPrompt('qa_answer')">Reset to
+                                            Default</button>
+                                    </div>
+                                    <textarea id="prompt_qa_answer" rows="4"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="qaProgressContainer" class="hidden" style="margin-top:20px;">
+                            <div class="row">
+                                <div style="font-size:11px; font-weight:700;">PROCESSED</div>
+                                <div id="qaProgLabel" class="prog-label" style="margin-top:0;">0 / 0</div>
+                            </div>
+                            <div class="prog-wrap">
+                                <div id="qaProgressBar" class="prog-bar"></div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top:16px;" class="flex-row">
+                            <button class="btn btn-primary" onclick="runQA()">
+                                <span id="qaSpinner" class="spinner hidden"></span>
+                                ▶ Run Q&amp;A Generation
+                            </button>
+                            <span id="qaStatus" style="font-size:11px; color:var(--text2);"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Output terminal -->
+                <div id="qaTerminal" class="hidden">
+                    <div class="terminal">
+                        <div class="terminal-bar">
+                            <div class="t-dot t-close"></div>
+                            <div class="t-dot t-min"></div>
+                            <div class="t-dot t-max"></div>
+                            <div class="t-title">nemo-designer — qa-output</div>
+                        </div>
+                        <div class="terminal-body" id="qaTerminalBody"></div>
+                    </div>
+                </div>
+
+                <div id="qaResults" class="hidden"></div>
+            </div>
+
+            <!-- ╔══ COT MODE ════════════════════════════════════╗ -->
+            <div class="panel" id="panel-cot">
+                <div class="card">
+                    <div class="card-header">
+                        <span>🧠</span>
+                        <span class="card-title">Chain-of-Thought Generation</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert alert-info" style="margin-bottom:16px;">
+                            Generates <strong>question → reasoning → answer</strong> for every record.
+                            Each column is built on the previous one — no mismatches guaranteed.
+                        </div>
+                        <div
+                            style="background:rgba(0,212,170,.05); border:1px solid rgba(0,212,170,.15); border-radius:6px; padding:10px 14px; margin-bottom:16px; font-size:11px; color:var(--text2);">
+                            <strong style="color:var(--accent);">Column order enforced:</strong>
+                            &nbsp; source_text → question → reasoning → answer
+                        </div>
+                        <div class="field">
+                            <label>GROQ API KEY</label>
+                            <input type="password" id="cotApiKey" placeholder="gsk_... (or set env)" />
+                        </div>
+
+                        <!-- Prompt Editor -->
+                        <div class="prompt-editor" id="cotPromptEditor">
+                            <div class="prompt-editor-header" onclick="this.parentElement.classList.toggle('open')">
+                                <span>⌨️ Prompt Editor</span>
+                                <span style="margin-left:auto; font-size:10px;">(Optional Overrides) ▾</span>
+                            </div>
+                            <div class="prompt-editor-body">
+                                <div class="prompt-field">
+                                    <div class="prompt-label-row">
+                                        <label>QUESTION PROMPT</label>
+                                        <button class="btn-link" onclick="resetPrompt('cot_question')">Reset</button>
+                                    </div>
+                                    <textarea id="prompt_cot_question" rows="3"></textarea>
+                                </div>
+                                <div class="prompt-field">
+                                    <div class="prompt-label-row">
+                                        <label>REASONING PROMPT</label>
+                                        <button class="btn-link" onclick="resetPrompt('cot_reasoning')">Reset</button>
+                                    </div>
+                                    <textarea id="prompt_cot_reasoning" rows="3"></textarea>
+                                </div>
+                                <div class="prompt-field">
+                                    <div class="prompt-label-row">
+                                        <label>ANSWER PROMPT</label>
+                                        <button class="btn-link" onclick="resetPrompt('cot_answer')">Reset</button>
+                                    </div>
+                                    <textarea id="prompt_cot_answer" rows="3"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="cotProgressContainer" class="hidden" style="margin-top:20px;">
+                            <div class="row">
+                                <div style="font-size:11px; font-weight:700;">PROCESSED</div>
+                                <div id="cotProgLabel" class="prog-label" style="margin-top:0;">0 / 0</div>
+                            </div>
+                            <div class="prog-wrap">
+                                <div id="cotProgressBar" class="prog-bar"></div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top:16px;" class="flex-row">
+                            <button class="btn btn-primary" onclick="runCoT()">
+                                <span id="cotSpinner" class="spinner hidden"></span>
+                                🧠 Run CoT Generation
+                            </button>
+                            <span id="cotStatus" style="font-size:11px; color:var(--text2);"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Output terminal -->
+                <div id="cotTerminal" class="hidden">
+                    <div class="terminal">
+                        <div class="terminal-bar">
+                            <div class="t-dot t-close"></div>
+                            <div class="t-dot t-min"></div>
+                            <div class="t-dot t-max"></div>
+                            <div class="t-title">nemo-designer — cot-output</div>
+                        </div>
+                        <div class="terminal-body" id="cotTerminalBody"></div>
+                    </div>
+                </div>
+
+                <div id="cotResults" class="hidden"></div>
+            </div>
+
+            <!-- ╔══ CUSTOM MODE ════════════════════════════════╗ -->
+            <div class="panel" id="panel-custom">
+                <div class="card">
+                    <div class="card-header">
+                        <span>⚙️</span>
+                        <span class="card-title">Custom Column Builder</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert alert-info" style="margin-bottom:16px;">
+                            Define any columns you want generated. Each column gets its own LLM prompt grounded in the
+                            seed text.
+                        </div>
+
+                        <!-- Columns -->
+                        <div class="field">
+                            <label>COLUMNS TO GENERATE</label>
+                            <div class="col-list" id="colList"></div>
+                            <button class="btn btn-outline btn-sm" style="margin-top:10px;" onclick="addColumn()">
+                                + Add Column
+                            </button>
+                        </div>
+
+                        <hr />
+
+                        <div class="row" style="margin-top:14px;">
+                            <div class="field">
+                                <label>GROQ API KEY</label>
+                                <input type="password" id="customApiKey" placeholder="gsk_..." />
+                            </div>
+                        </div>
+
+                        <div class="row" style="margin-top:4px;">
+                            <label class="toggle">
+                                <input type="checkbox" id="customIncludeQA" checked />
+                                <div class="toggle-track">
+                                    <div class="toggle-thumb"></div>
+                                </div>
+                                <span class="toggle-label">Also generate Q&amp;A pairs</span>
+                            </label>
+                        </div>
+
+                        <div id="customProgressContainer" class="hidden" style="margin-top:20px;">
+                            <div class="row">
+                                <div style="font-size:11px; font-weight:700;">PROCESSED</div>
+                                <div id="customProgLabel" class="prog-label" style="margin-top:0;">0 / 0</div>
+                            </div>
+                            <div class="prog-wrap">
+                                <div id="customProgressBar" class="prog-bar"></div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top:16px;" class="flex-row">
+                            <button class="btn btn-primary" onclick="runCustom()">
+                                <span id="customSpinner" class="spinner hidden"></span>
+                                ▶ Run Custom Generation
+                            </button>
+                            <span id="customStatus" style="font-size:11px; color:var(--text2);"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="customTerminal" class="hidden">
+                    <div class="terminal">
+                        <div class="terminal-bar">
+                            <div class="t-dot t-close"></div>
+                            <div class="t-dot t-min"></div>
+                            <div class="t-dot t-max"></div>
+                            <div class="t-title">nemo-designer — custom-output</div>
+                        </div>
+                        <div class="terminal-body" id="customTerminalBody"></div>
+                    </div>
+                </div>
+
+                <div id="customResults" class="hidden"></div>
+            </div>
+
+            <!-- ╔══ RLHF JUDGE MODE ══════════════════════════════════╗ -->
+            <div class="panel" id="panel-rlhf">
+                <div class="card">
+                    <div class="card-header">
+                        <span>⚖️</span>
+                        <span class="card-title">RLHF — 3 Generators + LLM Judge</span>
+                        <span class="card-sub">Parallel generation · automatic preference scoring</span>
+                    </div>
+                    <div class="card-body">
+                        <!-- Explanation -->
+                        <div class="alert alert-info" style="margin-bottom:16px;">
+                            Three models generate responses <strong>simultaneously</strong> for each chunk.
+                            A 4th <strong>LLM-as-Judge</strong> scores all three on accuracy, completeness,
+                            clarity &amp; relevance, producing <strong>chosen / rejected</strong> preference pairs.
+                        </div>
+
+                        <!-- Model info -->
+                        <div style="margin-bottom:16px;">
+                            <label>MODEL LINEUP</label>
+                            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;">
+                                <div class="model-tag">
+                                    <div class="model-dot dot-a"></div><span style="color:var(--accent2);">Gen-A</span>
+                                    llama-3.3-70b · deep expert
+                                </div>
+                                <div class="model-tag">
+                                    <div class="model-dot dot-b"></div><span style="color:#f0a500;">Gen-B</span>
+                                    llama-3.1-8b · concise
+                                </div>
+                                <div class="model-tag">
+                                    <div class="model-dot dot-c"></div><span style="color:#c36ffd;">Gen-C</span>
+                                    qwen3-32b · alt angle
+                                </div>
+                                <div class="model-tag">
+                                    <div class="model-dot dot-j"></div><span style="color:var(--accent);">Judge</span>
+                                    llama-3.3-70b · low-temp
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Execution DAG visual -->
+                        <div
+                            style="background:rgba(0,0,0,.3); border:1px solid var(--border); border-radius:6px; padding:10px 16px; margin-bottom:16px; font-size:11px; color:var(--text2); line-height:1.9;">
+                            <strong style="color:var(--text);">Execution DAG per record:</strong><br />
+                            source_text ──► <span style="color:#0098ff;">response_a [gen-a]</span> ─┐<br />
+                            source_text ──► <span style="color:#f0a500;">response_b [gen-b]</span> ─┼──► <span
+                                style="color:var(--accent);">judge_raw [judge]</span><br />
+                            source_text ──► <span style="color:#c36ffd;">response_c [gen-c]</span> ─┘<br />
+                            <span style="color:var(--muted); font-size:10px;">A/B/C run in parallel · judge waits for
+                                all three automatically</span>
+                        </div>
+
+                        <!-- Task preset selector -->
+                        <div class="field">
+                            <label>GENERATION TASK</label>
+                            <select id="rlhfTask" onchange="onRLHFTaskChange()">
+                                <option value="qa">Q&amp;A — question + answer pair (default)</option>
+                                <option value="summary">Summary — 2-4 sentence key-point summary</option>
+                                <option value="instruction">Instruction — user instruction + assistant response</option>
+                                <option value="extraction">Extraction — top 3 facts as numbered list</option>
+                                <option value="custom">Custom — describe your own task below</option>
+                            </select>
+                        </div>
+
+                        <!-- Custom task description (shown only when 'custom' selected) -->
+                        <div class="field hidden" id="rlhfCustomTaskField">
+                            <label>CUSTOM TASK DESCRIPTION</label>
+                            <textarea id="rlhfCustomTask" rows="2"
+                                placeholder="e.g. Translate the key concept into a simple analogy that a 10-year-old could understand."></textarea>
+                        </div>
+
+                        <!-- Judge criteria info -->
+                        <div
+                            style="background:rgba(255,255,255,.02); border:1px solid var(--border); border-radius:6px; padding:10px 14px; margin-bottom:16px;">
+                            <label style="margin-bottom:8px;">JUDGE SCORING CRITERIA (each 1–10)</label>
+                            <div
+                                style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px; color:var(--text2);">
+                                <div>📐 <strong>Accuracy</strong> — grounded in passage only</div>
+                                <div>📋 <strong>Completeness</strong> — fully addresses task</div>
+                                <div>✍️ <strong>Clarity</strong> — clear &amp; well-structured</div>
+                                <div>🎯 <strong>Relevance</strong> — focused, no off-topic content</div>
+                            </div>
+                            <div style="margin-top:8px; font-size:10px; color:var(--muted);">overall = (accuracy +
+                                completeness + clarity + relevance) / 4</div>
+                        </div>
+
+                        <div class="field">
+                            <label>GROQ API KEY</label>
+                            <input type="password" id="rlhfApiKey"
+                                placeholder="gsk_… (or set GROQ_API_KEY env variable)" />
+                        </div>
+
+                        <!-- Progress -->
+                        <div id="rlhfProgressContainer" class="hidden" style="margin-top:20px;">
+                            <div class="row">
+                                <div style="font-size:11px; font-weight:700;">PROCESSED</div>
+                                <div id="rlhfProgLabel" class="prog-label" style="margin-top:0;">0 / 0</div>
+                            </div>
+                            <div class="prog-wrap">
+                                <div id="rlhfProgressBar" class="prog-bar"></div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top:16px;" class="flex-row">
+                            <button class="btn btn-primary" onclick="runRLHF()" id="rlhfRunBtn">
+                                <span id="rlhfSpinner" class="spinner hidden"></span>
+                                ⚖️ Run RLHF Generation
+                            </button>
+                            <span id="rlhfStatus" style="font-size:11px; color:var(--text2);"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Terminal -->
+                <div id="rlhfTerminal" class="hidden">
+                    <div class="terminal">
+                        <div class="terminal-bar">
+                            <div class="t-dot t-close"></div>
+                            <div class="t-dot t-min"></div>
+                            <div class="t-dot t-max"></div>
+                            <div class="t-title">nemo-designer — rlhf-output</div>
+                        </div>
+                        <div class="terminal-body" id="rlhfTerminalBody"></div>
+                    </div>
+                </div>
+
+                <!-- RLHF Results -->
+                <div id="rlhfResults" class="hidden"></div>
+            </div>
+
+            <!-- ╔══ JOBS ════════════════════════════════════════╗ -->
+            <div class="panel" id="panel-jobs">
+                <div class="card">
+                    <div class="card-header">
+                        <span>📋</span>
+                        <span class="card-title">Job Monitor</span>
+                        <button class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="loadJobs()">↻
+                            Refresh</button>
+                    </div>
+                    <div class="card-body">
+                        <div id="jobList"><span class="t-muted">No jobs yet</span></div>
+                    </div>
+                </div>
+
+                <div id="jobDetail" class="hidden">
+                    <div class="card">
+                        <div class="card-header">
+                            <span>📄</span>
+                            <span class="card-title">Job Detail</span>
+                            <button class="btn btn-outline btn-sm" style="margin-left:auto;"
+                                onclick="document.getElementById('jobDetail').classList.add('hidden')">✕ Close</button>
+                        </div>
+                        <div class="card-body">
+                            <div id="jobDetailMeta" style="margin-bottom:14px;"></div>
+                            <div id="jobDetailResults"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ╔══ API REFERENCE ════════════════════════════════╗ -->
+            <div class="panel" id="panel-api">
+                <div class="card">
+                    <div class="card-header"><span>🔌</span><span class="card-title">API Reference</span></div>
+                    <div class="card-body">
+                        <div class="terminal">
+                            <div class="terminal-bar">
+                                <div class="t-dot t-close"></div>
+                                <div class="t-dot t-min"></div>
+                                <div class="t-dot t-max"></div>
+                                <div class="t-title">REST endpoints</div>
+                            </div>
+                            <div class="terminal-body" id="apiDocs"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // ─── State ────────────────────────────────────────────────────────────────
+        const state = {
+            seedPath: null,
+            fileName: null,
+            recordCount: 0,
+            columns: [],
+            jobs: {},
+            pollingJobs: new Set(),
+            defaultPrompts: {},
+        };
+
+        const SUGGESTIONS = [
+            {
+                label: 'Detailed Summary',
+                name: 'summary',
+                desc: 'Provide a comprehensive, high-fidelity summary of the technical text, ensuring all key architectural and implementation details are preserved.'
+            },
+            {
+                label: 'Multi-turn Dialogue',
+                name: 'dialogue',
+                desc: 'Simulate a 3-turn technical conversation between a developer and an AI assistant about this text, covering a question, a complex follow-up, and a final resolution.'
+            },
+            {
+                label: 'Keyword Extraction',
+                name: 'keywords',
+                desc: 'Extract the top 5-10 technical keywords and named entities from the text, returning them as a clean, comma-separated list.'
+            }
+        ];
+
+        const BASE = '';  // same origin
+
+        // ─── Nav ──────────────────────────────────────────────────────────────────
+        function showPanel(el) {
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            el.classList.add('active');
+            document.getElementById('panel-' + el.dataset.panel).classList.add('active');
+        }
+
+        // ─── Health check ─────────────────────────────────────────────────────────
+        async function checkHealth() {
+            try {
+                const r = await fetch(BASE + '/api/health');
+                const d = await r.json();
+                const dot = document.getElementById('healthDot');
+                const lbl = document.getElementById('healthLabel');
+                if (d.data_designer_available) {
+                    dot.className = 'dot ok';
+                    lbl.textContent = `Connected · groq_key=${d.groq_key_set ? 'set ✓' : 'MISSING ✗'}`;
+                    lbl.title = '';
+                } else {
+                    dot.className = 'dot';
+                    dot.style.background = 'var(--warn)';
+                    const reason = d.mock_reason
+                        ? d.mock_reason.slice(0, 60) + (d.mock_reason.length > 60 ? '…' : '')
+                        : 'data-designer not installed';
+                    lbl.textContent = `⚠ Mock mode · groq_key=${d.groq_key_set ? 'set' : 'missing'} · ${reason}`;
+                    lbl.title = d.mock_reason || 'Install data-designer: pip install data-designer';
+                }
+            } catch {
+                document.getElementById('healthDot').className = 'dot err';
+                document.getElementById('healthLabel').textContent = 'Server_aligned1 offline';
+            }
+        }
+
+        async function fetchPrompts() {
+            try {
+                const r = await fetch(BASE + '/api/prompts');
+                const d = await r.json();
+                state.defaultPrompts = d;
+                for (const k in d) {
+                    const el = document.getElementById('prompt_' + k);
+                    if (el) el.value = d[k];
+                }
+            } catch (e) {
+                console.error('Failed to fetch prompts:', e);
+            }
+        }
+
+        function resetPrompt(key) {
+            const el = document.getElementById('prompt_' + key);
+            if (el && state.defaultPrompts[key]) {
+                el.value = state.defaultPrompts[key];
+            }
+        }
+
+        // ─── Upload ───────────────────────────────────────────────────────────────
+        const dropZone = document.getElementById('dropZone');
+        dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault(); dropZone.classList.remove('drag-over');
+            const f = e.dataTransfer.files[0];
+            if (f) uploadFile(f);
+        });
+
+        function handleFileSelect(input) {
+            if (input.files[0]) uploadFile(input.files[0]);
+        }
+
+        async function uploadFile(file) {
+            const statusEl = document.getElementById('uploadStatus');
+            statusEl.innerHTML = `<div class="alert alert-info"><span class="spinner"></span> Uploading ${file.name}…</div>`;
+
+            const fd = new FormData();
+            fd.append('file', file);
+
+            try {
+                const r = await fetch(BASE + '/api/upload', { method: 'POST', body: fd });
+                const d = await r.json();
+                if (!r.ok) throw new Error(d.detail || 'Upload failed');
+
+                state.seedPath = d.seed_path;
+                state.fileName = d.original_name;
+                state.recordCount = d.record_count;
+
+                statusEl.innerHTML = `<div class="alert alert-ok">✓ Uploaded — ${d.record_count} records · seed_path: <code>${d.seed_path}</code></div>`;
+
+                document.getElementById('filePill').classList.remove('hidden');
+                document.getElementById('pillName').textContent = d.original_name;
+                document.getElementById('pillMeta').textContent = `${d.record_count} records · ${d.columns.join(', ')}`;
+                document.getElementById('sidebarFile').textContent = `${d.original_name} (${d.record_count} rows)`;
+
+                // Update the manual input field as well
+                const manualInput = document.getElementById('manualSeedPath');
+                if (manualInput) manualInput.value = d.seed_path;
+
+                renderPreview(d.columns, d.preview);  // d.preview is now the full file
+            } catch (e) {
+                statusEl.innerHTML = `<div class="alert alert-err">✗ ${e.message}</div>`;
+            }
+        }
+
+        function renderPreview(cols, rows) {
+            document.getElementById('previewCard').classList.remove('hidden');
+            const showRows = rows.slice(0, 50);
+            document.getElementById('previewCount').textContent = `Showing first ${showRows.length} of ${rows.length} records`;
+            const tbl = document.getElementById('previewTable');
+            tbl.innerHTML = `<thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+    <tbody>${showRows.map(row => `<tr>${cols.map(c => `<td title="${String(row[c] || '').replace(/"/g, '&quot;')}">${String(row[c] || '').slice(0, 60)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+        }
+
+        // ─── CoT Mode ─────────────────────────────────────────────────────────────
+        async function runCoT() {
+            const seedPath = document.getElementById('manualSeedPath')?.value.trim() || state.seedPath;
+            if (!seedPath) return alert('Please upload a file or provide a seed path first.');
+
+            const key = document.getElementById('cotApiKey').value.trim();
+            const spin = document.getElementById('cotSpinner');
+            const stat = document.getElementById('cotStatus');
+
+            spin.classList.remove('hidden');
+            stat.textContent = 'Starting job…';
+
+            try {
+                const custom = {
+                    cot_question: document.getElementById('prompt_cot_question').value,
+                    cot_reasoning: document.getElementById('prompt_cot_reasoning').value,
+                    cot_answer: document.getElementById('prompt_cot_answer').value,
+                };
+                const r = await fetch(BASE + '/api/generate/cot', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        seed_path: seedPath,
+                        groq_api_key: key || null,
+                        custom_prompts: custom
+                    }),
+                });
+                const d = await r.json();
+                if (!r.ok) throw new Error(d.detail);
+
+                stat.textContent = `Job ${d.job_id.slice(0, 8)}… queued · processing all ${d.seed_records} records`;
+                spin.classList.add('hidden');
+                updateJobsBadge();
+                document.getElementById('cotTerminal').classList.remove('hidden');
+                document.getElementById('cotProgressContainer').classList.remove('hidden');
+                pollJob(d.job_id, 'cot');
+            } catch (e) {
+                spin.classList.add('hidden');
+                stat.textContent = '✗ ' + e.message;
+            }
+        }
+
+        // ─── Q&A Mode ─────────────────────────────────────────────────────────────
+        async function runQA() {
+            const seedPath = document.getElementById('manualSeedPath')?.value.trim() || state.seedPath;
+            if (!seedPath) return alert('Please upload a file or provide a seed path first.');
+
+            const key = document.getElementById('qaApiKey').value.trim();
+            const spin = document.getElementById('qaSpinner');
+            const stat = document.getElementById('qaStatus');
+
+            spin.classList.remove('hidden');
+            stat.textContent = 'Starting job…';
+
+            try {
+                const custom = {
+                    qa_question: document.getElementById('prompt_qa_question').value,
+                    qa_answer: document.getElementById('prompt_qa_answer').value,
+                };
+                const r = await fetch(BASE + '/api/generate/qa', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        seed_path: seedPath,
+                        groq_api_key: key || null,
+                        custom_prompts: custom
+                    }),
+                });
+                const d = await r.json();
+                if (!r.ok) throw new Error(d.detail);
+
+                stat.textContent = `Job ${d.job_id.slice(0, 8)}… queued · processing all ${d.seed_records} records`;
+                spin.classList.add('hidden');
+                updateJobsBadge();
+                document.getElementById('qaTerminal').classList.remove('hidden');
+                document.getElementById('qaProgressContainer').classList.remove('hidden');
+                pollJob(d.job_id, 'qa');
+            } catch (e) {
+                spin.classList.add('hidden');
+                stat.textContent = '✗ ' + e.message;
+            }
+        }
+
+        // ─── Custom Mode ──────────────────────────────────────────────────────────
+        let colCount = 0;
+        function addColumn(listId = 'colList') {
+            colCount++;
+            const id = colCount;
+            const list = document.getElementById(listId);
+            const div = document.createElement('div');
+            div.className = 'col-item-wrap';
+            div.innerHTML = `
+                <button class="btn btn-danger btn-sm col-del-btn" onclick="this.closest('.col-item-wrap').remove()">✕</button>
+                <div class="col-item" id="col-${listId}-${id}">
+                    <div class="col-field">
+                        <label>COLUMN NAME</label>
+                        <input type="text" placeholder="e.g. tech_stack" data-col-name="1" id="name-${id}" />
+                    </div>
+                    <div class="col-field">
+                        <label>DESCRIPTION (WHAT TO GENERATE)</label>
+                        <input type="text" placeholder="Describe the task…" data-col-desc="1" id="desc-${id}" />
+                    </div>
+                </div>
+                <div style="margin-top:12px;">
+                    <label style="font-size:9px; margin-bottom:4px;">✨ SUGGESTIONS (CLICK TO USE)</label>
+                    <div class="suggestion-chips" id="sug-${id}"></div>
+                </div>
+            `;
+            list.appendChild(div);
+
+            const sugBox = document.getElementById(`sug-${id}`);
+            const inputDesc = document.getElementById(`desc-${id}`);
+            const inputName = document.getElementById(`name-${id}`);
+
+            SUGGESTIONS.forEach(item => {
+                const chip = document.createElement('div');
+                chip.className = 'chip';
+                chip.textContent = item.label;
+                chip.title = item.desc;
+                chip.onclick = () => {
+                    inputName.value = item.name;
+                    inputDesc.value = item.desc;
+                };
+                sugBox.appendChild(chip);
+            });
+        }
+
+        function getColumns(listId = 'colList') {
+            const items = document.querySelectorAll(`#${listId} .col-item`);
+            return Array.from(items).map(item => ({
+                name: item.querySelector('[data-col-name]').value.trim(),
+                description: item.querySelector('[data-col-desc]').value.trim(),
+            })).filter(c => c.name);
+        }
+
+        async function runCustom() {
+            const seedPath = document.getElementById('manualSeedPath')?.value.trim() || state.seedPath;
+            if (!seedPath) return alert('Please upload a file or provide a seed path first.');
+
+            const cols = getColumns('colList');
+            if (!cols.length) return alert('Add at least one column definition.');
+
+            const key = document.getElementById('customApiKey').value.trim();
+            const qa = document.getElementById('customIncludeQA').checked;
+            const spin = document.getElementById('customSpinner');
+            const stat = document.getElementById('customStatus');
+
+            spin.classList.remove('hidden');
+            stat.textContent = 'Starting job…';
+
+            try {
+                const r = await fetch(BASE + '/api/generate/custom', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        seed_path: seedPath, columns: cols, include_qa: qa, groq_api_key: key || null,
+                    }),
+                });
+                const d = await r.json();
+                if (!r.ok) throw new Error(d.detail);
+
+                stat.textContent = `Job ${d.job_id.slice(0, 8)}… queued · processing all ${d.seed_records} records`;
+                spin.classList.add('hidden');
+                updateJobsBadge();
+                document.getElementById('customTerminal').classList.remove('hidden');
+                document.getElementById('customProgressContainer').classList.remove('hidden');
+                pollJob(d.job_id, 'custom');
+            } catch (e) {
+                spin.classList.add('hidden');
+                stat.textContent = '✗ ' + e.message;
+            }
+        }
+
+
+        // ─── Job polling ──────────────────────────────────────────────────────────
+        function pollJob(jobId, mode) {
+            state.pollingJobs.add(jobId);
+            state.jobs[jobId] = { job_id: jobId, mode, status: 'queued' };
+            updateJobsBadge();
+
+            const termId = mode === 'qa' ? 'qaTerminalBody'
+                : mode === 'cot' ? 'cotTerminalBody'
+                    : mode === 'rlhf' ? 'rlhfTerminalBody'
+                        : 'customTerminalBody';
+            appendTerm(termId, `<span class="t-prompt">$</span> nemo-designer --mode ${mode} --job ${jobId.slice(0, 8)}`);
+            appendTerm(termId, `<span class="t-muted">  Waiting for results…</span>`);
+
+            const interval = setInterval(async () => {
+                try {
+                    const r = await fetch(BASE + `/api/jobs/${jobId}`);
+                    const d = await r.json();
+                    state.jobs[jobId] = d;
+
+                    if (d.status === 'running' && d.started_at) {
+                        updateTerm(termId, `<span class="t-key">  status</span> : <span class="t-val">running</span>`);
+                    }
+
+                    // Update progress bar
+                    if (d.processed_records !== undefined && d.seed_records) {
+                        const pct = Math.round((d.processed_records / d.seed_records) * 100);
+                        const pBar = document.getElementById(mode + 'ProgressBar');
+                        const pLbl = document.getElementById(mode + 'ProgLabel');
+                        if (pBar) pBar.style.width = pct + '%';
+                        if (pLbl) pLbl.textContent = `${d.processed_records} / ${d.seed_records} records (${pct}%)`;
+                    }
+
+                    if (d.status === 'completed' || d.status === 'error') {
+                        clearInterval(interval);
+                        state.pollingJobs.delete(jobId);
+                        updateJobsBadge();
+                        renderJobTerminal(termId, d, mode);
+                        if (d.status === 'completed' && d.records?.length) {
+                            const resId = mode === 'qa' ? 'qaResults'
+                                : mode === 'cot' ? 'cotResults'
+                                    : mode === 'rlhf' ? 'rlhfResults'
+                                        : 'customResults';
+                            mode === 'rlhf'
+                                ? renderRLHFResults('rlhfResults', d.records)
+                                : renderResults(resId, d.records, mode);
+                        }
+                    }
+                } catch { }
+            }, 2000);
+        }
+
+        let termState = {};
+        function appendTerm(id, html) {
+            const el = document.getElementById(id);
+            const line = document.createElement('div');
+            line.className = 't-line'; line.innerHTML = html;
+            el.appendChild(line);
+            el.scrollTop = el.scrollHeight;
+            if (!termState[id]) termState[id] = { statusLine: null };
+        }
+        function updateTerm(id, html) {
+            if (termState[id]?.statusLine) {
+                termState[id].statusLine.innerHTML = html;
+            } else {
+                const el = document.getElementById(id);
+                const line = document.createElement('div');
+                line.className = 't-line'; line.innerHTML = html;
+                el.appendChild(line);
+                el.scrollTop = el.scrollHeight;
+                if (!termState[id]) termState[id] = {};
+                termState[id].statusLine = line;
+            }
+        }
+
+        function renderJobTerminal(termId, job, mode) {
+            const sep = `<span class="t-sep">────────────────────────────────────────────────────────────────────────</span>`;
+            if (job.status === 'error') {
+                appendTerm(termId, sep);
+                appendTerm(termId, `<span class="t-error">  [ERROR] ${job.error}</span>`);
+                return;
+            }
+            const rows = job.records || [];
+            appendTerm(termId, sep);
+            appendTerm(termId, `<span class="t-success">  ✓ Generation complete — ${rows.length} record(s)</span>`);
+            if (job.mock) appendTerm(termId, `<span class="t-warn">  ⚠ Mock mode (data-designer not installed)</span>`);
+            rows.slice(0, 3).forEach((row, i) => {
+                appendTerm(termId, sep);
+                appendTerm(termId, `<span class="t-muted">  Record ${i + 1}</span>`);
+                const src = String(row.source_text || '').slice(0, 100);
+                appendTerm(termId, `<span class="t-key">  source</span>   : <span class="t-muted">${src}…</span>`);
+                if (mode === 'rlhf') {
+                    const sa = row.judge_score_a ?? '?', sb = row.judge_score_b ?? '?', sc = row.judge_score_c ?? '?';
+                    appendTerm(termId, `<span class="t-key">  Gen-A [<span style="color:#0098ff;">${sa}</span>]</span>: ${String(row.response_a || '').slice(0, 90)}…`);
+                    appendTerm(termId, `<span class="t-key">  Gen-B [<span style="color:#f0a500;">${sb}</span>]</span>: ${String(row.response_b || '').slice(0, 90)}…`);
+                    appendTerm(termId, `<span class="t-key">  Gen-C [<span style="color:#c36ffd;">${sc}</span>]</span>: ${String(row.response_c || '').slice(0, 90)}…`);
+                    appendTerm(termId, `<span class="t-success">  ★ Best: Model ${row.judge_best || '?'}</span>  <span class="t-muted">${String(row.judge_reason || '').slice(0, 80)}</span>`);
+                } else {
+                    if (row.question) appendTerm(termId, `<span class="t-key">  question</span> : ${row.question}`);
+                    if (row.reasoning) appendTerm(termId, `<span class="t-key">  reasoning</span>: <span class="t-muted">${String(row.reasoning).slice(0, 120)}…</span>`);
+                    if (row.answer) appendTerm(termId, `<span class="t-key">  answer</span>   : ${row.answer}`);
+                    Object.keys(row).filter(k => !['source_text', 'question', 'reasoning', 'answer'].includes(k)).forEach(k => {
+                        appendTerm(termId, `<span class="t-key">  ${k.padEnd(9)}</span>: ${String(row[k]).slice(0, 100)}`);
+                    });
+                }
+            });
+            if (rows.length > 3) appendTerm(termId, `<span class="t-muted">  … and ${rows.length - 3} more records</span>`);
+            if (job.output_file) appendTerm(termId, `<span class="t-success">  SAVED → ${job.output_file}</span>`);
+        }
+
+        function renderResults(containerId, rows, mode) {
+            const el = document.getElementById(containerId);
+            el.classList.remove('hidden');
+            const keys = rows.length ? Object.keys(rows[0]) : [];
+            el.innerHTML = `
+    <div class="card">
+      <div class="card-header">
+        <span>📊</span>
+        <span class="card-title">Results — ${rows.length} record(s)</span>
+        <button class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="downloadJSON('${containerId}', ${JSON.stringify(rows).replace(/'/g, "&#39;")})">⬇ Download JSONL</button>
+      </div>
+      <div class="card-body">
+        ${rows.map((row, i) => `
+          <div class="result-card">
+            <div style="font-size:10px; color:var(--muted); margin-bottom:8px; font-weight:700;">RECORD ${i + 1}</div>
+            ${keys.map(k => `
+              <div class="result-field">
+                <div class="result-field-label">${k}</div>
+                <div class="result-field-val">${String(row[k] || '—')}</div>
+              </div>
+            `).join('<div class="result-sep"></div>')}
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+        }
+
+        function downloadJSON(id, rows) {
+            const lines = rows.map(r => JSON.stringify(r)).join('\n');
+            const blob = new Blob([lines], { type: 'application/jsonl' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+            a.download = `${id}_output.jsonl`; a.click();
+        }
+
+        // ─── RLHF Mode ────────────────────────────────────────────────────────────
+        const RLHF_TASK_PRESETS = {
+            qa: 'Generate ONE clear, specific question and a precise, accurate answer grounded in the passage.',
+            summary: 'Write a concise, accurate summary of the key points in the passage in 2-4 sentences.',
+            instruction: 'Write one realistic user instruction (a task request) and a complete, helpful assistant response, both grounded in the passage.',
+            extraction: 'Extract the three most important facts from the passage and present them as a numbered list.',
+        };
+
+        function onRLHFTaskChange() {
+            const sel = document.getElementById('rlhfTask').value;
+            const field = document.getElementById('rlhfCustomTaskField');
+            sel === 'custom' ? field.classList.remove('hidden') : field.classList.add('hidden');
+        }
+
+        async function runRLHF() {
+            const seedPath = document.getElementById('manualSeedPath')?.value.trim() || state.seedPath;
+            if (!seedPath) return alert('Please upload a file or provide a seed path first.');
+
+            const taskKey = document.getElementById('rlhfTask').value;
+            const taskDesc = taskKey === 'custom'
+                ? document.getElementById('rlhfCustomTask').value.trim() || RLHF_TASK_PRESETS.qa
+                : RLHF_TASK_PRESETS[taskKey];
+            const key = document.getElementById('rlhfApiKey').value.trim();
+            const spin = document.getElementById('rlhfSpinner');
+            const stat = document.getElementById('rlhfStatus');
+
+            spin.classList.remove('hidden');
+            stat.textContent = 'Starting RLHF job…';
+            document.getElementById('rlhfRunBtn').disabled = true;
+
+            try {
+                const r = await fetch(BASE + '/api/generate/rlhf', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        seed_path: seedPath,
+                        task_description: taskDesc,
+                        groq_api_key: key || null,
+                    }),
+                });
+                const d = await r.json();
+                if (!r.ok) throw new Error(d.detail);
+
+                stat.textContent = `Job ${d.job_id.slice(0, 8)}… queued · ${d.seed_records} records`;
+                spin.classList.add('hidden');
+                document.getElementById('rlhfRunBtn').disabled = false;
+                updateJobsBadge();
+                document.getElementById('rlhfTerminal').classList.remove('hidden');
+                document.getElementById('rlhfProgressContainer').classList.remove('hidden');
+                pollJob(d.job_id, 'rlhf');
+            } catch (e) {
+                spin.classList.add('hidden');
+                document.getElementById('rlhfRunBtn').disabled = false;
+                stat.textContent = '✗ ' + e.message;
+            }
+        }
+
+        function renderRLHFResults(containerId, rows) {
+            const el = document.getElementById(containerId);
+            el.classList.remove('hidden');
+            const safeRows = JSON.stringify(rows).replace(/'/g, "&#39;");
+            el.innerHTML = `
+<div class="card">
+  <div class="card-header">
+    <span>⚖️</span>
+    <span class="card-title">RLHF Results — ${rows.length} record(s)</span>
+    <button class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="downloadJSON('rlhf', ${safeRows})">⬇ Download JSONL</button>
+  </div>
+  <div class="card-body">
+    ${rows.map((row, i) => {
+                const sa = Number(row.judge_score_a) || 0;
+                const sb = Number(row.judge_score_b) || 0;
+                const sc = Number(row.judge_score_c) || 0;
+                const best = String(row.judge_best || '').toUpperCase();
+                const worst = String(row.judge_worst || '').toUpperCase();
+                const getBestWorst = (letter) => {
+                    if (letter === best) return 'best-resp';
+                    if (letter === worst) return 'worst-resp';
+                    return '';
+                };
+                // Strip <think>...</think> blocks (Qwen3 chain-of-thought output)
+                const stripThink = t => String(t || '—').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+                return `
+        <div class="result-card">
+          <div style="font-size:10px;color:var(--muted);font-weight:700;margin-bottom:10px;">RECORD ${i + 1}</div>
+          <div class="result-field">
+            <div class="result-field-label">SOURCE TEXT</div>
+            <div class="result-field-val">${String(row.source_text || '—').slice(0, 200)}</div>
+          </div>
+          <div class="result-sep"></div>
+          <div class="result-field-label" style="margin-bottom:8px;">JUDGE SCORES</div>
+          <div class="score-row"><span class="score-label" style="color:#0098ff;">GEN-A</span>
+            <div class="score-bar-wrap"><div class="score-bar-fill score-fill-a" style="width:${sa * 10}%"></div></div>
+            <span class="score-num">${sa}</span></div>
+          <div class="score-row"><span class="score-label" style="color:#f0a500;">GEN-B</span>
+            <div class="score-bar-wrap"><div class="score-bar-fill score-fill-b" style="width:${sb * 10}%"></div></div>
+            <span class="score-num">${sb}</span></div>
+          <div class="score-row"><span class="score-label" style="color:#c36ffd;">GEN-C</span>
+            <div class="score-bar-wrap"><div class="score-bar-fill score-fill-c" style="width:${sc * 10}%"></div></div>
+            <span class="score-num">${sc}</span></div>
+          <div class="verdict-card">
+            <div class="verdict-label">★ Judge Verdict</div>
+            <span class="badge badge-done" style="margin-right:8px;">Best: Model ${best || '?'}</span>
+            <span class="badge badge-error">Rejected: Model ${worst || '?'}</span>
+            <div style="margin-top:8px; font-size:11px; color:var(--text2);">${row.judge_reason || '—'}</div>
+          </div>
+          <div class="result-sep"></div>
+          <div class="result-field-label" style="margin-bottom:8px;">MODEL RESPONSES</div>
+          <div class="rlhf-response-grid">
+            <div class="rlhf-resp-card ${getBestWorst('A')}">
+              <div class="resp-model-tag" style="color:#0098ff;">● Gen-A · llama-3.3-70b</div>
+              ${best === 'A' ? '<span class="badge badge-done" style="margin-bottom:6px;display:inline-block;">✓ chosen</span>' : ''}
+              ${worst === 'A' ? '<span class="badge badge-error" style="margin-bottom:6px;display:inline-block;">✗ rejected</span>' : ''}
+              <div>${stripThink(row.response_a).slice(0, 500)}${stripThink(row.response_a).length > 500 ? '…' : ''}</div>
+            </div>
+            <div class="rlhf-resp-card ${getBestWorst('B')}">
+              <div class="resp-model-tag" style="color:#f0a500;">● Gen-B · llama-3.1-8b</div>
+              ${best === 'B' ? '<span class="badge badge-done" style="margin-bottom:6px;display:inline-block;">✓ chosen</span>' : ''}
+              ${worst === 'B' ? '<span class="badge badge-error" style="margin-bottom:6px;display:inline-block;">✗ rejected</span>' : ''}
+              <div>${stripThink(row.response_b).slice(0, 500)}${stripThink(row.response_b).length > 500 ? '…' : ''}</div>
+            </div>
+            <div class="rlhf-resp-card ${getBestWorst('C')}">
+              <div class="resp-model-tag" style="color:#c36ffd;">● Gen-C · qwen3-32b</div>
+              ${best === 'C' ? '<span class="badge badge-done" style="margin-bottom:6px;display:inline-block;">✓ chosen</span>' : ''}
+              ${worst === 'C' ? '<span class="badge badge-error" style="margin-bottom:6px;display:inline-block;">✗ rejected</span>' : ''}
+              <div>${stripThink(row.response_c).slice(0, 500)}${stripThink(row.response_c).length > 500 ? '…' : ''}</div>
+            </div>
+          </div>
+        </div>`;
+            }).join('')}
+  </div>
+</div>`;
+        }
+
+        // ─── Jobs panel ────────────────────────────────────────────────────────────
+        async function loadJobs() {
+            const r = await fetch(BASE + '/api/jobs');
+            const jobs = await r.json();
+            const el = document.getElementById('jobList');
+            if (!jobs.length) { el.innerHTML = '<span class="t-muted">No jobs yet</span>'; return; }
+            el.innerHTML = jobs.reverse().map(j => `
+    <div class="job-row" onclick="showJobDetail('${j.job_id}')">
+      <span class="badge badge-${j.status === 'completed' ? 'done' : j.status === 'error' ? 'error' : j.status === 'running' ? 'running' : 'queued'}">${j.status}</span>
+      <span style="font-size:12px; color:var(--text);">${j.mode} · ${j.seed_records} seed records</span>
+      <span class="job-id">${j.job_id}</span>
+      <span class="job-time">${j.created_at?.slice(11, 19) || ''}</span>
+    </div>
+  `).join('');
+            updateJobsBadge();
+        }
+
+        async function showJobDetail(jobId) {
+            const r = await fetch(BASE + `/api/jobs/${jobId}`);
+            const job = await r.json();
+            document.getElementById('jobDetail').classList.remove('hidden');
+            const meta = document.getElementById('jobDetailMeta');
+            meta.innerHTML = `
+    <div class="row3">
+      <div><div class="result-field-label">JOB ID</div><div style="font-size:11px;color:var(--text2);">${job.job_id}</div></div>
+      <div><div class="result-field-label">MODE</div><div>${job.mode}</div></div>
+      <div><div class="result-field-label">STATUS</div><div class="badge badge-${job.status === 'completed' ? 'done' : job.status === 'error' ? 'error' : 'running'}">${job.status}</div></div>
+    </div>
+    ${job.error ? `<div class="alert alert-err" style="margin-top:10px;">✗ ${job.error}</div>` : ''}
+    ${job.message ? `<div class="alert alert-ok" style="margin-top:10px;">${job.message}</div>` : ''}
+    ${job.mock ? `<div class="alert alert-warn" style="margin-top:10px;">⚠ Mock mode — data-designer not installed</div>` : ''}
+  `;
+            const rows = job.records || [];
+            if (rows.length) {
+                renderResults('jobDetailResults', rows, job.mode);
+            } else {
+                document.getElementById('jobDetailResults').innerHTML = '';
+            }
+        }
+
+        function updateJobsBadge() {
+            const all = Object.values(state.jobs);
+            document.getElementById('jobsBadge').textContent = all.length;
+        }
+
+        // ─── API docs ──────────────────────────────────────────────────────────────
+        function renderApiDocs() {
+            const docs = [
+                ['GET', '/api/health', 'Server_aligned1 health + feature flags'],
+                ['POST', '/api/upload', 'Upload .jsonl seed file → seed_path'],
+                ['POST', '/api/generate/qa', 'Start Q&A generation job → job_id'],
+                ['POST', '/api/generate/cot', 'Start Chain-of-Thought job → job_id'],
+                ['POST', '/api/generate/custom', 'Start custom column job → job_id'],
+                ['POST', '/api/generate/rlhf', 'Start RLHF judge job (3 generators + judge) → job_id'],
+                ['GET', '/api/jobs/{job_id}', 'Poll job status + results'],
+                ['GET', '/api/jobs', 'List all jobs'],
+                ['GET', '/docs', 'Interactive Swagger UI'],
+            ];
+            const el = document.getElementById('apiDocs');
+            el.innerHTML = docs.map(([m, p, d]) => `
+    <div class="t-line">
+      <span style="color:${m === 'GET' ? 'var(--accent2)' : 'var(--warn)'}; font-weight:700;">${m.padEnd(5)}</span>
+      <span style="color:var(--accent);">${p.padEnd(28)}</span>
+      <span class="t-muted">${d}</span>
+    </div>
+  `).join('') + `
+    <div class="t-line" style="margin-top:16px; color:var(--muted);"># Full interactive docs:</div>
+    <div class="t-line"><span class="t-key">  $</span> open http://localhost:8000/docs</div>
+    <div class="t-line" style="margin-top:12px; color:var(--muted);"># Start server_aligned1:</div>
+    <div class="t-line"><span class="t-key">  $</span> uvicorn server_aligned1:app --reload --port 8000</div>
+    <div class="t-line" style="margin-top:12px; color:var(--muted);"># Q&A via curl:</div>
+    <div class="t-line"><span class="t-key">  $</span> curl -X POST /api/generate/qa \\</div>
+    <div class="t-line">       -H "Content-Type: application/json" \\</div>
+    <div class="t-line">       -d '{"seed_path":"…","num_records":5}'</div>
+  `;
+        }
+
+        // ─── Auto-Detect Input ────────────────────────────────────────────────────
+        async function detectLocalFile() {
+            try {
+                const r = await fetch(BASE + '/api/detect');
+                if (!r.ok) return;
+                const d = await r.json();
+
+                state.seedPath = d.seed_path;
+                state.fileName = d.original_name;
+                state.recordCount = d.record_count;
+
+                const statusEl = document.getElementById('uploadStatus');
+                statusEl.innerHTML = `<div class="alert alert-ok">✓ Auto-detected local file: ${d.original_name}</div>`;
+
+                document.getElementById('filePill').classList.remove('hidden');
+                document.getElementById('pillName').textContent = d.original_name;
+                document.getElementById('pillMeta').textContent = `${d.record_count} records · ${d.columns.join(', ')}`;
+                document.getElementById('sidebarFile').textContent = `${d.original_name} (${d.record_count} rows)`;
+
+                // Update manual input
+                const manualInput = document.getElementById('manualSeedPath');
+                if (manualInput) manualInput.value = d.seed_path;
+
+                renderPreview(d.columns, d.preview);
+            } catch (e) { }
+        }
+
+        // ─── Init ─────────────────────────────────────────────────────────────────
+        checkHealth();
+        detectLocalFile();
+        fetchPrompts();
+        setInterval(checkHealth, 10000);
+        renderApiDocs();
+        addColumn();  // pre-add one column row in custom mode
+    </script>
+</body>
+
+</html>
