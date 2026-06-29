@@ -1,0 +1,18 @@
+# NeMo Data Designer — Python dependencies
+# Install with: pip install -r requirements.txt
+
+# ── Core API server ───────────────────────────────────────────────────────────
+fastapi
+uvicorn[standard]
+python-multipart          # required for file upload endpoints
+pydantic
+
+# ── Data pipeline ─────────────────────────────────────────────────────────────
+pandas
+data-designer             # NVIDIA NeMo Data Designer SDK
+
+# ── Environment / config ──────────────────────────────────────────────────────
+python-dotenv             # loads .env automatically
+
+# ── Optional: async ZIP pipeline (if using upload_zip endpoint) ───────────────
+# redis                   # uncomment if using Redis-backed job store / SSE
